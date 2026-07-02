@@ -22,3 +22,6 @@ where = ["src"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+
+[project.optional-dependencies]
+z3 = ["z3-solver>=4.12"]

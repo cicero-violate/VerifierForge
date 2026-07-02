@@ -29,6 +29,7 @@ VerifierForge/
       __init__.py
       closure.py
       contracts.py
+      backends.py
       hypothesis.py
       obligations.py
       verifier.py
@@ -45,6 +46,29 @@ VerifierForge/
   examples/
     z3_integer_loop.py
     integer_loop.py
+```
+
+## Backend boundary
+
+The closure loop depends on this interface:
+
+```python
+class VerifierBackend(Protocol):
+    name: str
+    def verify(self, obligations: tuple[ProofObligation, ...]) -> VerifierResult: ...
+```
+
+Current backends:
+
+```text
+FiniteIntegerVerifierBackend  # always available
+Z3IntegerRangeVerifierBackend # optional z3-solver dependency
+```
+
+This keeps future verifier integrations isolated:
+
+```text
+Finite -> Z3 -> Pytest -> Lean
 ```
 
 ## Closure function
@@ -80,6 +104,7 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | File | Function | Responsibility |
 | --- | --- | --- |
 | `src/verifierforge/contracts.py` | dataclasses, `stable_id()`, `stable_json()` | Canonical schemas and deterministic ids. |
+| `src/verifierforge/backends.py` | `VerifierBackend`, `FiniteIntegerVerifierBackend`, `Z3IntegerRangeVerifierBackend` | Backend contract and verifier implementations. |
 | `src/verifierforge/closure.py` | `closure_step()` | Orchestrates one complete verifier-owned closure step. |
 | `src/verifierforge/hypothesis.py` | `propose_hypothesis()`, `normalize_hypothesis()` | Create or normalize candidate hypotheses. |
 | `src/verifierforge/obligations.py` | `decompose()` | Split a hypothesis into coverage and soundness obligations. |

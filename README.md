@@ -81,6 +81,34 @@ PYTHONPATH=src python examples/z3_integer_loop.py
 ```
 
 
+## Verifier backends
+
+VerifierForge now depends on a backend contract, not one solver.
+
+```text
+VerifierBackend.verify(obligations) -> VerifierResult
+```
+
+Available backends:
+
+| Backend | Dependency | Role |
+| --- | --- | --- |
+| `finite` | none | Deterministic finite integer verifier. |
+| `z3` | optional `z3-solver` | Symbolic SMT counterexample backend for integer ranges. |
+
+Install optional Z3 support when needed:
+
+```bash
+pip install -e .[z3]
+```
+
+Use a backend from the CLI:
+
+```bash
+PYTHONPATH=src python -m verifierforge.cli run-integer --backend finite
+PYTHONPATH=src python -m verifierforge.cli run-integer --backend z3
+```
+
 ## CLI
 
 Run the default closure demo:

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .closure import ClosureResult, closure_step
+from .backends import resolve_backend
 from .contracts import DomainProblem, ReasoningGraph, to_jsonable
 from .export import write_closure_bundle
 from .hypothesis import propose_hypothesis
@@ -22,6 +23,7 @@ def run_integer_demo(
     universe_max: int = 12,
     valid_min: int = 0,
     valid_max: int = 10,
+    backend: str = "finite",
 ) -> ClosureResult:
     """Run the default finite integer closure demo."""
 
@@ -33,7 +35,7 @@ def run_integer_demo(
         universe_max=universe_max,
     )
     hypothesis = propose_hypothesis(problem, lower=lower, upper=upper, name="cli_hypothesis")
-    return closure_step(problem, hypothesis, ReasoningGraph())
+    return closure_step(problem, hypothesis, ReasoningGraph(), backend=resolve_backend(backend))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--valid-max", type=int, default=10, help="Maximum valid value.")
     run.add_argument("--universe-min", type=int, default=-2, help="Minimum finite universe value.")
     run.add_argument("--universe-max", type=int, default=12, help="Maximum finite universe value.")
+    run.add_argument("--backend", choices=("finite", "z3"), default="finite", help="Verifier backend to use.")
     run.add_argument("--out-dir", type=Path, default=None, help="Optional directory for receipt/training/graph/gate artifacts.")
     run.add_argument("--json", action="store_true", help="Print full JSON summary instead of compact text.")
     return parser
@@ -68,6 +71,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         universe_max=args.universe_max,
         valid_min=args.valid_min,
         valid_max=args.valid_max,
+        backend=args.backend,
     )
     report = validate_closure_result(result)
     written = write_closure_bundle(args.out_dir, result, report) if args.out_dir else {}
@@ -79,6 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "after": result.repair_result.repaired.expression(),
         "after_status": result.receipt.status_after,
         "promoted": result.receipt.promoted,
+        "backend": result.verifier_before.verifier,
         "gate": gate_summary(report),
         "written": {key: str(path) for key, path in written.items()},
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .backends import VerifierBackend, resolve_backend
 from .contracts import (
     DomainProblem,
     GraphDelta,
@@ -26,11 +27,13 @@ def verify_repair(
     repair_obligation: RepairObligation,
     *,
     verifier_name: str = "finite_integer_range",
+    backend: VerifierBackend | str | None = None,
 ) -> Receipt:
     """Re-run verification after repair and emit an immutable receipt."""
 
+    selected_backend = resolve_backend(backend or verifier_name)
     after_obligations = decompose(problem, hypothesis_after)
-    verifier_after = verify(after_obligations, verifier=verifier_name)
+    verifier_after = verify(after_obligations, backend=selected_backend)
     remaining_counterexamples = extract_counterexamples(verifier_after)
     promoted = verifier_after.status == "pass"
     payload = {

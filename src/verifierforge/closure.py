@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .backends import VerifierBackend, resolve_backend
 from .contracts import (
     Counterexample,
     DomainProblem,
@@ -49,11 +50,13 @@ def closure_step(
     graph: ReasoningGraph | None = None,
     *,
     verifier_name: str = "finite_integer_range",
+    backend: VerifierBackend | str | None = None,
 ) -> ClosureResult:
     """Run one end-to-end counterexample-guided repair step."""
 
+    selected_backend = resolve_backend(backend or verifier_name)
     obligations = decompose(problem, hypothesis)
-    verifier_before = verify(obligations, verifier=verifier_name)
+    verifier_before = verify(obligations, backend=selected_backend)
     counterexamples = extract_counterexamples(verifier_before)
     graph_delta = build_graph_delta(hypothesis, obligations, verifier_before, counterexamples)
     repair_obligation = build_repair_obligation(hypothesis, counterexamples, graph_delta)
@@ -65,7 +68,7 @@ def closure_step(
         verifier_before,
         graph_delta,
         repair_obligation,
-        verifier_name=verifier_name,
+        backend=selected_backend,
     )
     training_row = emit_training_row(problem, hypothesis, receipt)
     graph_after = merge_graph_delta(graph, graph_delta, receipt)

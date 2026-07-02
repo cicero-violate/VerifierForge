@@ -1,5 +1,6 @@
 """VerifierForge: verifier-owned error closure research kernel."""
 
+from .backends import FiniteIntegerVerifierBackend, VerifierBackend, Z3IntegerRangeVerifierBackend, resolve_backend
 from .closure import ClosureResult, closure_step
 from .contracts import (
     Counterexample,
@@ -20,6 +21,7 @@ from .validation import GateReport, ValidationIssue, validate_closure_result
 
 __all__ = [
     "ClosureResult",
+    "FiniteIntegerVerifierBackend",
     "Counterexample",
     "DomainProblem",
     "GateReport",
@@ -33,10 +35,13 @@ __all__ = [
     "RepairResult",
     "TrainingRow",
     "ValidationIssue",
+    "VerifierBackend",
     "VerifierResult",
+    "Z3IntegerRangeVerifierBackend",
     "closure_step",
     "normalize_hypothesis",
     "propose_hypothesis",
+    "resolve_backend",
     "validate_closure_result",
 ]
 
