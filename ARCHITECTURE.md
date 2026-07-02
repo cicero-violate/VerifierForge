@@ -37,6 +37,9 @@ VerifierForge/
       repair.py
       receipt.py
       training_row.py
+      validation.py
+      export.py
+      cli.py
   tests/
     test_closure_loop.py
   examples/
@@ -86,6 +89,9 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `src/verifierforge/repair.py` | `build_repair_obligation()`, `repair()` | Convert counterexamples into repair tasks and repaired hypotheses. |
 | `src/verifierforge/receipt.py` | `verify_repair()` | Re-run verification and emit immutable receipts. |
 | `src/verifierforge/training_row.py` | `emit_training_row()` | Convert closure traces into JSONL-ready training rows. |
+| `src/verifierforge/validation.py` | `validate_closure_result()` | Enforce structural gates before promotion/export. |
+| `src/verifierforge/export.py` | `write_closure_bundle()` | Write receipt, training row, graph delta, gate report, and summary artifacts. |
+| `src/verifierforge/cli.py` | `main()` | Run the integer closure from the command line. |
 | `tests/test_closure_loop.py` | `test_one_verified_closure_*()` | Prove the full loop works for bounded fixtures. |
 | `examples/z3_integer_loop.py` | `main()` | Demonstrate the integer closure path. |
 
@@ -124,6 +130,29 @@ Promotion rule:
 
 ```text
 repair_verified == true
+```
+
+## Validation gate
+
+A closure trace is accepted only when structural contracts hold:
+
+```text
+receipt ids present
+receipt.status_before == verifier_before.status
+receipt.graph_delta_id == graph_delta.id
+repair_obligation.counterexample_ids == extracted counterexamples
+training_row.metadata.receipt_id == receipt.id
+training_row.metadata.usable_for_training == receipt.promoted
+failed verifier output emits counterexamples
+merged graph contains receipt node
+```
+
+A trace is promotable only when:
+
+```text
+gate.accepted == true
+receipt.promoted == true
+receipt.status_after == pass
 ```
 
 ## Data contract

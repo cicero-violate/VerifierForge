@@ -12,6 +12,9 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "VerifierForge Contributors" }]
 dependencies = []
 
+[project.scripts]
+verifierforge = "verifierforge.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

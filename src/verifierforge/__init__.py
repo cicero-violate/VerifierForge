@@ -16,11 +16,13 @@ from .contracts import (
     VerifierResult,
 )
 from .hypothesis import normalize_hypothesis, propose_hypothesis
+from .validation import GateReport, ValidationIssue, validate_closure_result
 
 __all__ = [
     "ClosureResult",
     "Counterexample",
     "DomainProblem",
+    "GateReport",
     "GraphDelta",
     "IntegerRangeHypothesis",
     "ObligationResult",
@@ -30,10 +32,12 @@ __all__ = [
     "RepairObligation",
     "RepairResult",
     "TrainingRow",
+    "ValidationIssue",
     "VerifierResult",
     "closure_step",
     "normalize_hypothesis",
     "propose_hypothesis",
+    "validate_closure_result",
 ]
 
 __version__ = "0.1.0"

@@ -80,6 +80,31 @@ python -m pytest -q
 PYTHONPATH=src python examples/z3_integer_loop.py
 ```
 
+
+## CLI
+
+Run the default closure demo:
+
+```bash
+PYTHONPATH=src python -m verifierforge.cli run-integer
+```
+
+Export a closure bundle:
+
+```bash
+PYTHONPATH=src python -m verifierforge.cli run-integer --lower 0 --upper 8 --out-dir runs/integer-demo
+```
+
+Bundle outputs:
+
+```text
+receipt.json
+training.jsonl
+graph_delta.json
+gate.json
+summary.json
+```
+
 ## Initial invariant
 
 No model training should start until the project can emit one complete verified closure receipt:
