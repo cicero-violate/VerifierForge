@@ -31,6 +31,21 @@ Where:
 - `Φ` converts verifier output into typed graph deltas.
 - `⊕` merges the delta into the reasoning graph.
 
+## Current implementation
+
+The first implementation is a pure-Python finite integer-range verifier. It needs no external solver.
+
+Example failure and repair:
+
+```text
+problem valid values: 0..10
+hypothesis before:   0 <= x <= 8
+counterexamples:     x = 9, x = 10
+hypothesis after:    0 <= x <= 10
+repair status:       pass
+promoted:            true
+```
+
 ## Repository role
 
 VerifierForge is not the production runtime. It is the proof engine.
@@ -39,6 +54,31 @@ VerifierForge is not the production runtime. It is the proof engine.
 | --- | --- |
 | `VerifierForge` | Prototype the verifier-to-repair-to-training closure. |
 | `LatticeForge` | Absorb stable contracts after the loop proves useful. |
+
+## Package layout
+
+```text
+src/verifierforge/
+  __init__.py
+  closure.py
+  contracts.py
+  hypothesis.py
+  obligations.py
+  verifier.py
+  counterexample.py
+  graph_delta.py
+  repair.py
+  receipt.py
+  training_row.py
+```
+
+## Run
+
+```bash
+python -m compileall -q src tests examples
+python -m pytest -q
+PYTHONPATH=src python examples/z3_integer_loop.py
+```
 
 ## Initial invariant
 
@@ -57,19 +97,7 @@ input
 → JSONL training row
 ```
 
-## Planned package
-
-```text
-src/verifierforge/
-  hypothesis.py
-  obligations.py
-  verifier.py
-  counterexample.py
-  graph_delta.py
-  repair.py
-  receipt.py
-  training_row.py
-```
+This invariant is now represented by `tests/test_closure_loop.py`.
 
 ## License
 
