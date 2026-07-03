@@ -25,3 +25,4 @@ addopts = "-q"
 
 [project.optional-dependencies]
 z3 = ["z3-solver>=4.12"]
+graph = ["torch>=2"]

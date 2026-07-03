@@ -31,6 +31,7 @@ VerifierForge/
       contracts.py
       backends.py
       code.py
+      graph_cegis.py
       hypothesis.py
       obligations.py
       verifier.py
@@ -108,6 +109,7 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `src/verifierforge/contracts.py` | dataclasses, `stable_id()`, `stable_json()` | Canonical schemas and deterministic ids. |
 | `src/verifierforge/backends.py` | `VerifierBackend`, `FiniteIntegerVerifierBackend`, `Z3IntegerRangeVerifierBackend`, `PytestCodeVerifierBackend` | Backend contract and verifier implementations. |
 | `src/verifierforge/code.py` | `verify_code_candidate()` | Code-candidate contracts and pytest verification trace. |
+| `src/verifierforge/graph_cegis.py` | `run_three_cycle_diff_demo()` | Merged sparse graph-transformer CEGIS prototype with generated unified diffs. |
 | `src/verifierforge/closure.py` | `closure_step()` | Orchestrates one complete verifier-owned closure step. |
 | `src/verifierforge/hypothesis.py` | `propose_hypothesis()`, `normalize_hypothesis()` | Create or normalize candidate hypotheses. |
 | `src/verifierforge/obligations.py` | `decompose()` | Split a hypothesis into coverage and soundness obligations. |
@@ -122,6 +124,29 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `src/verifierforge/cli.py` | `main()` | Run the integer closure from the command line. |
 | `tests/test_closure_loop.py` | `test_one_verified_closure_*()` | Prove the full loop works for bounded fixtures. |
 | `examples/z3_integer_loop.py` | `main()` | Demonstrate the integer closure path. |
+
+## Merged graph CEGIS prototype
+
+The imported prototype branch now exists as first-class package code:
+
+```text
+prototype.py + prototype_v6_diffs.py
+→ src/verifierforge/graph_cegis.py
+```
+
+It preserves the key loop:
+
+```text
+GraphBuilder
+→ TinySparseGraphReasoner
+→ predict_action()
+→ generate_unified_diff()
+→ apply_unified_diff()
+→ verify_suite(pytest)
+→ Receipt + GraphDelta + training row
+```
+
+The verified demo cycles from no promoted actions to all six promoted patch actions.
 
 ## Code repair closure
 

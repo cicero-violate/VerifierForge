@@ -151,6 +151,58 @@ PythonCodeHypothesis
 
 The current code verifier is a bounded execution harness using a temporary directory and timeout. It is not a security sandbox.
 
+## Graph CEGIS merge
+
+The graph-transformer CEGIS prototypes were merged into:
+
+```text
+src/verifierforge/graph_cegis.py
+```
+
+Merged sources:
+
+```text
+src/graph_transformer/src/graph_transformer_cegis/prototype.py
+src/graph_transformer/src/graph_transformer_cegis/prototype_v6_diffs.py
+```
+
+Run the merged generated-diff demo:
+
+```bash
+PYTHONPATH=src python -m verifierforge.cli run-graph-cegis --out-dir runs/graph-cegis-demo
+```
+
+Expected summary:
+
+```text
+monotonic_pass_rate=True
+final_gain=1.0
+training_rows=6
+receipts=30
+generated_patch_records=30
+```
+
+Artifacts:
+
+```text
+results.json
+receipts.jsonl
+patches.jsonl
+sparse_diff_reasoner.pt
+```
+
+This branch demonstrates:
+
+```text
+pytest verifier failure
+→ typed graph deltas
+→ training rows
+→ promoted patch actions
+→ sparse graph reasoner
+→ generated unified diffs
+→ heldout pass-rate gain
+```
+
 ## Code repair
 
 The first deterministic code repair path is deliberately bounded:

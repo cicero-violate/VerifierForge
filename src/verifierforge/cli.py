@@ -81,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
     repair.add_argument("--variant", choices=("bad", "good"), default="bad", help="Demo candidate variant.")
     repair.add_argument("--out-dir", type=Path, default=None, help="Optional directory for code repair artifacts.")
     repair.add_argument("--json", action="store_true", help="Print JSON summary.")
+
+
+    graph = subcommands.add_parser("run-graph-cegis", help="Run merged sparse graph-transformer CEGIS demo.")
+    graph.add_argument("--out-dir", type=Path, default=Path("runs/graph-cegis-demo"), help="Output directory for graph CEGIS artifacts.")
+    graph.add_argument("--keep-runs", action="store_true", help="Keep temporary pytest case directories inside the output bundle.")
+    graph.add_argument("--json", action="store_true", help="Print JSON summary.")
     return parser
 
 
@@ -90,6 +96,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command is None:
         args = parser.parse_args(["run-integer"])
+
+    if args.command == "run-graph-cegis":
+        from .graph_cegis import run_three_cycle_diff_demo
+
+        results = run_three_cycle_diff_demo(args.out_dir, keep_runs=args.keep_runs)
+        if args.json:
+            print(json.dumps(results, indent=2, sort_keys=True))
+        else:
+            print(f"graph_cegis prototype={results['prototype']}")
+            print(f"monotonic_pass_rate={results['monotonic_pass_rate']} final_gain={results['final_gain']}")
+            print(f"training_rows={results['training_rows']} receipts={results['receipts']} patches={results['generated_patch_records']}")
+            print(f"out_dir={args.out_dir}")
+        return 0 if results.get("monotonic_pass_rate") else 1
 
     if args.command == "run-code":
         problem = demo_code_problem()
