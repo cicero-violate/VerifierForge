@@ -131,6 +131,7 @@ PYTHONPATH=src python -m verifierforge.cli run-integer --backend finite
 PYTHONPATH=src python -m verifierforge.cli run-integer --backend z3
 PYTHONPATH=src python -m verifierforge.cli run-code --variant bad
 PYTHONPATH=src python -m verifierforge.cli run-code --variant good
+PYTHONPATH=src python -m verifierforge.cli repair-code --variant bad
 ```
 
 ## Code verifier
@@ -149,6 +150,49 @@ PythonCodeHypothesis
 ```
 
 The current code verifier is a bounded execution harness using a temporary directory and timeout. It is not a security sandbox.
+
+## Code repair
+
+The first deterministic code repair path is deliberately bounded:
+
+```text
+bad candidate: return a - b
+patch:         return a + b
+rereun pytest: pass
+receipt:      promoted=true
+training row: code_verified_repair_operator
+```
+
+This proves the executable-code closure shape:
+
+```text
+pytest failure
+→ counterexample
+→ repair obligation
+→ source patch
+→ rerun pytest
+→ receipt
+→ gate report
+→ training row
+```
+
+Run it:
+
+```bash
+PYTHONPATH=src python -m verifierforge.cli repair-code --variant bad --out-dir runs/code-repair-demo
+```
+
+Bundle outputs:
+
+```text
+receipt.json
+training.jsonl
+graph_delta.json
+gate.json
+summary.json
+candidate_before.py
+candidate_after.py
+```
 
 ## CLI
 

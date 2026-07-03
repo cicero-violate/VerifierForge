@@ -67,7 +67,7 @@ def test_write_training_jsonl_appends_rows(tmp_path) -> None:
 
 
 def test_cli_run_integer_exports_bundle(tmp_path, capsys) -> None:
-    exit_code = main(["run-integer", "--lower", "0", "--upper", "8", "--out-dir", str(tmp_path)])
+    exit_code = main(["run-integer", "--backend", "finite", "--lower", "0", "--upper", "8", "--out-dir", str(tmp_path)])
     captured = capsys.readouterr()
 
     assert exit_code == 0
@@ -78,7 +78,7 @@ def test_cli_run_integer_exports_bundle(tmp_path, capsys) -> None:
 
 
 def test_cli_json_summary(capsys) -> None:
-    exit_code = main(["run-integer", "--lower", "0", "--upper", "8", "--json"])
+    exit_code = main(["run-integer", "--backend", "finite", "--lower", "0", "--upper", "8", "--json"])
     captured = capsys.readouterr()
 
     assert exit_code == 0

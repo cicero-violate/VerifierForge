@@ -10,11 +10,11 @@ from typing import Sequence
 
 from .closure import ClosureResult, closure_step
 from .backends import resolve_backend
-from .code import code_summary, demo_code_hypothesis, demo_code_problem, verify_code_candidate
+from .code import code_repair_step, code_repair_summary, code_summary, demo_code_hypothesis, demo_code_problem, verify_code_candidate
 from .contracts import DomainProblem, ReasoningGraph, stable_json, to_jsonable
-from .export import write_closure_bundle
+from .export import write_closure_bundle, write_code_repair_bundle
 from .hypothesis import propose_hypothesis
-from .validation import gate_summary, validate_closure_result
+from .validation import gate_summary, validate_closure_result, validate_code_repair_result
 
 
 def run_integer_demo(
@@ -75,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
     code.add_argument("--variant", choices=("bad", "good"), default="bad", help="Demo candidate variant.")
     code.add_argument("--out-dir", type=Path, default=None, help="Optional directory for code verification artifacts.")
     code.add_argument("--json", action="store_true", help="Print JSON summary.")
+
+
+    repair = subcommands.add_parser("repair-code", help="Run deterministic pytest/code repair demo.")
+    repair.add_argument("--variant", choices=("bad", "good"), default="bad", help="Demo candidate variant.")
+    repair.add_argument("--out-dir", type=Path, default=None, help="Optional directory for code repair artifacts.")
+    repair.add_argument("--json", action="store_true", help="Print JSON summary.")
     return parser
 
 
@@ -104,6 +110,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.out_dir:
                 print(f"out_dir={args.out_dir}")
         return 0 if code_result.verifier_result.status == "pass" else 1
+
+    if args.command == "repair-code":
+        problem = demo_code_problem()
+        hypothesis = demo_code_hypothesis(variant=args.variant)
+        repair_result = code_repair_step(problem, hypothesis)
+        report = validate_code_repair_result(repair_result)
+        summary = {**code_repair_summary(repair_result), "gate": gate_summary(report)}
+        if args.out_dir:
+            write_code_repair_bundle(args.out_dir, repair_result, report)
+        if args.json:
+            print(json.dumps(summary, indent=2, sort_keys=True))
+        else:
+            print(f"code repair variant={args.variant} before={repair_result.verification_before.verifier_result.status} after={repair_result.verification_after.verifier_result.status}")
+            print(f"strategy={summary['repair_strategy']} changed={summary['changed']}")
+            print(f"promoted={repair_result.receipt.promoted} gate accepted={report.accepted} promotable={report.promotable} errors={report.metadata['error_count']}")
+            if args.out_dir:
+                print(f"out_dir={args.out_dir}")
+        return 0 if report.accepted else 1
 
     if args.command != "run-integer":  # pragma: no cover - argparse blocks this
         parser.error(f"unknown command: {args.command}")

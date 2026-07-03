@@ -123,6 +123,34 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `tests/test_closure_loop.py` | `test_one_verified_closure_*()` | Prove the full loop works for bounded fixtures. |
 | `examples/z3_integer_loop.py` | `main()` | Demonstrate the integer closure path. |
 
+## Code repair closure
+
+The deterministic repair branch adds the missing executable-code closure step:
+
+```text
+verify_code_candidate(before)
+build_code_repair_obligation()
+repair_code_source()
+verify_code_candidate(after)
+Receipt(status_before, status_after, promoted)
+validate_code_repair_result()
+emit_code_repair_training_row()
+```
+
+The first strategy is intentionally narrow:
+
+```text
+return a - b -> return a + b
+```
+
+Promotion rule:
+
+```text
+changed == true
+verifier_after.status == pass
+gate.accepted == true
+```
+
 ## Executable code mode
 
 The pytest/code verifier branch uses the same verifier result and counterexample shape:

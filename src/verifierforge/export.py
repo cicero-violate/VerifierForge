@@ -7,7 +7,7 @@ from typing import Iterable
 
 from .closure import ClosureResult
 from .contracts import Receipt, TrainingRow, stable_json, to_jsonable
-from .validation import GateReport, gate_summary, validate_closure_result
+from .validation import GateReport, gate_summary, validate_closure_result, validate_code_repair_result
 
 
 def write_json(path: str | Path, value: object) -> Path:
@@ -63,4 +63,37 @@ def write_closure_bundle(directory: str | Path, result: ClosureResult, report: G
             },
         ),
     }
+    return paths
+
+
+def write_code_repair_bundle(directory: str | Path, result: object, report: GateReport | None = None) -> dict[str, Path]:
+    """Write artifacts for one deterministic code repair result."""
+
+    output_dir = Path(directory)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    gate = report or validate_code_repair_result(result)
+    paths = {
+        "receipt": write_json(output_dir / "receipt.json", result.receipt),
+        "training": write_training_jsonl(output_dir / "training.jsonl", [result.training_row]),
+        "graph_delta": write_json(output_dir / "graph_delta.json", result.verification_before.graph_delta),
+        "gate": write_json(output_dir / "gate.json", gate),
+        "before_source": output_dir / "candidate_before.py",
+        "after_source": output_dir / "candidate_after.py",
+        "summary": write_json(
+            output_dir / "summary.json",
+            {
+                "problem_id": result.problem.id,
+                "before_id": result.hypothesis_before.id,
+                "after_id": result.hypothesis_after.id,
+                "status_before": result.verification_before.verifier_result.status,
+                "status_after": result.verification_after.verifier_result.status,
+                "promoted": result.receipt.promoted,
+                "gate": gate_summary(gate),
+                "counterexamples_before": to_jsonable(result.verification_before.counterexamples),
+                "counterexamples_after": to_jsonable(result.verification_after.counterexamples),
+            },
+        ),
+    }
+    paths["before_source"].write_text(result.hypothesis_before.source, encoding="utf-8")
+    paths["after_source"].write_text(result.hypothesis_after.source, encoding="utf-8")
     return paths

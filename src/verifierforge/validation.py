@@ -191,3 +191,52 @@ def gate_summary(report: GateReport) -> dict[str, Any]:
         "metadata": dict(report.metadata),
         "issues": to_jsonable(report.issues),
     }
+
+
+def validate_code_repair_result(result: Any) -> GateReport:
+    """Validate a deterministic code repair closure trace."""
+
+    issues: list[ValidationIssue] = []
+    issues.extend(validate_graph_delta(result.verification_before.graph_delta))
+    issues.extend(validate_receipt(result.receipt))
+    issues.extend(validate_training_row(result.training_row, result.receipt))
+
+    if result.receipt.status_before != result.verification_before.verifier_result.status:
+        issues.append(_issue("code_repair.status_before_mismatch", "receipt status_before must match verifier_before", path="receipt.status_before"))
+    if result.receipt.status_after != result.verification_after.verifier_result.status:
+        issues.append(_issue("code_repair.status_after_mismatch", "receipt status_after must match verifier_after", path="receipt.status_after"))
+    if result.receipt.hypothesis_before_id != result.hypothesis_before.id:
+        issues.append(_issue("code_repair.before_id_mismatch", "receipt before id must match code hypothesis", path="receipt.hypothesis_before_id"))
+    if result.receipt.hypothesis_after_id != result.hypothesis_after.id:
+        issues.append(_issue("code_repair.after_id_mismatch", "receipt after id must match repaired code hypothesis", path="receipt.hypothesis_after_id"))
+    if result.receipt.repair_obligation_id != result.repair_obligation.id:
+        issues.append(_issue("code_repair.repair_obligation_mismatch", "receipt repair obligation id must match", path="receipt.repair_obligation_id"))
+    if result.repair_obligation.counterexample_ids != tuple(item.id for item in result.verification_before.counterexamples):
+        issues.append(_issue("code_repair.counterexample_id_mismatch", "repair obligation counterexamples must match verifier failures", path="repair_obligation.counterexample_ids"))
+    if result.verification_before.verifier_result.status == "fail" and not result.verification_before.counterexamples:
+        issues.append(_issue("code_repair.fail_without_counterexample", "failed code verifier output must emit counterexamples", path="verification_before.counterexamples"))
+    if result.receipt.promoted and result.verification_after.verifier_result.status != "pass":
+        issues.append(_issue("code_repair.promoted_without_after_pass", "code repair cannot promote unless repaired candidate passes", path="receipt.promoted"))
+
+    errors = tuple(issue for issue in issues if issue.severity == "error")
+    accepted = not errors
+    promotable = accepted and result.receipt.promoted and result.receipt.status_after == "pass"
+    report_payload = {
+        "receipt_id": result.receipt.id,
+        "accepted": accepted,
+        "promotable": promotable,
+        "issue_codes": [issue.code for issue in issues],
+    }
+    return GateReport(
+        id=stable_id("gate", report_payload),
+        accepted=accepted,
+        promotable=promotable,
+        issues=tuple(issues),
+        metadata={
+            "receipt_id": result.receipt.id,
+            "graph_delta_id": result.receipt.graph_delta_id,
+            "issue_count": len(issues),
+            "error_count": len(errors),
+            "warning_count": len(issues) - len(errors),
+        },
+    )

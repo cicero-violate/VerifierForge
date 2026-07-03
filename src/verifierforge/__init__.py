@@ -2,7 +2,7 @@
 
 from .backends import FiniteIntegerVerifierBackend, PytestCodeVerifierBackend, VerifierBackend, Z3IntegerRangeVerifierBackend, resolve_backend
 from .closure import ClosureResult, closure_step
-from .code import CodeVerificationResult, PytestCodeProblem, PythonCodeHypothesis, verify_code_candidate
+from .code import CodeRepairResult, CodeVerificationResult, PytestCodeProblem, PythonCodeHypothesis, code_repair_step, verify_code_candidate
 from .contracts import (
     Counterexample,
     DomainProblem,
@@ -18,11 +18,12 @@ from .contracts import (
     VerifierResult,
 )
 from .hypothesis import normalize_hypothesis, propose_hypothesis
-from .validation import GateReport, ValidationIssue, validate_closure_result
+from .validation import GateReport, ValidationIssue, validate_closure_result, validate_code_repair_result
 
 __all__ = [
     "ClosureResult",
     "FiniteIntegerVerifierBackend",
+    "CodeRepairResult",
     "CodeVerificationResult",
     "Counterexample",
     "DomainProblem",
@@ -44,10 +45,12 @@ __all__ = [
     "VerifierResult",
     "Z3IntegerRangeVerifierBackend",
     "closure_step",
+    "code_repair_step",
     "normalize_hypothesis",
     "propose_hypothesis",
     "resolve_backend",
     "validate_closure_result",
+    "validate_code_repair_result",
     "verify_code_candidate",
 ]
 
