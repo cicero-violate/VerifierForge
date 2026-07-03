@@ -113,9 +113,9 @@ class IntegerRangeHypothesis:
         return f"{self.lower} <= {self.variable} <= {self.upper}"
 
 
-ObligationKind = Literal["coverage", "soundness"]
+ObligationKind = Literal["coverage", "soundness", "pytest"]
 VerifierStatus = Literal["pass", "fail"]
-CounterexampleKind = Literal["false_negative", "false_positive"]
+CounterexampleKind = Literal["false_negative", "false_positive", "test_failure", "runtime_error", "timeout"]
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ class ProofObligation:
     id: str
     kind: ObligationKind
     description: str
-    hypothesis: IntegerRangeHypothesis
+    hypothesis: Any
     values: tuple[int, ...]
     spec: dict[str, Any] = field(default_factory=dict)
 
@@ -163,9 +163,9 @@ class Counterexample:
     kind: CounterexampleKind
     obligation_id: str
     variable: str
-    value: int
-    expected: bool
-    observed: bool
+    value: Any
+    expected: Any
+    observed: Any
     hypothesis_id: str
     message: str
 

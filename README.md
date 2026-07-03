@@ -107,6 +107,7 @@ Available backends:
 | --- | --- | --- |
 | `finite` | none | Deterministic finite integer verifier. |
 | `z3` | optional `z3-solver` | Symbolic SMT counterexample backend for integer ranges. |
+| `pytest` | pytest | Executable Python-code verifier backend. |
 
 Z3 symbolic interval mode checks:
 
@@ -128,7 +129,26 @@ Use a backend from the CLI:
 ```bash
 PYTHONPATH=src python -m verifierforge.cli run-integer --backend finite
 PYTHONPATH=src python -m verifierforge.cli run-integer --backend z3
+PYTHONPATH=src python -m verifierforge.cli run-code --variant bad
+PYTHONPATH=src python -m verifierforge.cli run-code --variant good
 ```
+
+## Code verifier
+
+The pytest backend verifies executable Python candidates:
+
+```text
+PythonCodeHypothesis
+→ PytestCodeProblem
+→ ProofObligation(kind="pytest")
+→ PytestCodeVerifierBackend
+→ VerifierResult
+→ Counterexample(kind="test_failure")
+→ GraphDelta
+→ TrainingRow(task="code_repair_operator")
+```
+
+The current code verifier is a bounded execution harness using a temporary directory and timeout. It is not a security sandbox.
 
 ## CLI
 
@@ -142,6 +162,7 @@ Export a closure bundle:
 
 ```bash
 PYTHONPATH=src python -m verifierforge.cli run-integer --lower 0 --upper 8 --out-dir runs/integer-demo
+PYTHONPATH=src python -m verifierforge.cli run-code --variant bad --out-dir runs/code-demo
 ```
 
 Bundle outputs:

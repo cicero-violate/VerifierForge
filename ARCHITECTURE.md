@@ -30,6 +30,7 @@ VerifierForge/
       closure.py
       contracts.py
       backends.py
+      code.py
       hypothesis.py
       obligations.py
       verifier.py
@@ -63,6 +64,7 @@ Current backends:
 ```text
 FiniteIntegerVerifierBackend  # always available
 Z3IntegerRangeVerifierBackend # optional z3-solver dependency
+PytestCodeVerifierBackend   # executable Python tests
 ```
 
 This keeps future verifier integrations isolated:
@@ -104,7 +106,8 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | File | Function | Responsibility |
 | --- | --- | --- |
 | `src/verifierforge/contracts.py` | dataclasses, `stable_id()`, `stable_json()` | Canonical schemas and deterministic ids. |
-| `src/verifierforge/backends.py` | `VerifierBackend`, `FiniteIntegerVerifierBackend`, `Z3IntegerRangeVerifierBackend` | Backend contract and verifier implementations. |
+| `src/verifierforge/backends.py` | `VerifierBackend`, `FiniteIntegerVerifierBackend`, `Z3IntegerRangeVerifierBackend`, `PytestCodeVerifierBackend` | Backend contract and verifier implementations. |
+| `src/verifierforge/code.py` | `verify_code_candidate()` | Code-candidate contracts and pytest verification trace. |
 | `src/verifierforge/closure.py` | `closure_step()` | Orchestrates one complete verifier-owned closure step. |
 | `src/verifierforge/hypothesis.py` | `propose_hypothesis()`, `normalize_hypothesis()` | Create or normalize candidate hypotheses. |
 | `src/verifierforge/obligations.py` | `decompose()` | Split a hypothesis into coverage and soundness obligations. |
@@ -119,6 +122,34 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `src/verifierforge/cli.py` | `main()` | Run the integer closure from the command line. |
 | `tests/test_closure_loop.py` | `test_one_verified_closure_*()` | Prove the full loop works for bounded fixtures. |
 | `examples/z3_integer_loop.py` | `main()` | Demonstrate the integer closure path. |
+
+## Executable code mode
+
+The pytest/code verifier branch uses the same verifier result and counterexample shape:
+
+```text
+PythonCodeHypothesis(source)
+PytestCodeProblem(test_source)
+build_pytest_obligation()
+PytestCodeVerifierBackend.verify()
+extract_counterexamples()
+build_graph_delta()
+emit_code_training_row()
+```
+
+Failure kinds:
+
+```text
+test_failure
+runtime_error
+timeout
+```
+
+Boundary:
+
+```text
+The pytest backend is a bounded execution harness, not a security sandbox.
+```
 
 ## Symbolic Z3 mode
 

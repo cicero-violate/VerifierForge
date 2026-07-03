@@ -10,7 +10,8 @@ from typing import Sequence
 
 from .closure import ClosureResult, closure_step
 from .backends import resolve_backend
-from .contracts import DomainProblem, ReasoningGraph, to_jsonable
+from .code import code_summary, demo_code_hypothesis, demo_code_problem, verify_code_candidate
+from .contracts import DomainProblem, ReasoningGraph, stable_json, to_jsonable
 from .export import write_closure_bundle
 from .hypothesis import propose_hypothesis
 from .validation import gate_summary, validate_closure_result
@@ -68,6 +69,12 @@ def build_parser() -> argparse.ArgumentParser:
     env_out_dir = os.getenv("VERIFIERFORGE_OUT_DIR")
     run.add_argument("--out-dir", type=Path, default=Path(env_out_dir) if env_out_dir else None, help="Optional directory for receipt/training/graph/gate artifacts.")
     run.add_argument("--json", action="store_true", help="Print full JSON summary instead of compact text.")
+
+
+    code = subcommands.add_parser("run-code", help="Run pytest/code verifier demo.")
+    code.add_argument("--variant", choices=("bad", "good"), default="bad", help="Demo candidate variant.")
+    code.add_argument("--out-dir", type=Path, default=None, help="Optional directory for code verification artifacts.")
+    code.add_argument("--json", action="store_true", help="Print JSON summary.")
     return parser
 
 
@@ -77,6 +84,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command is None:
         args = parser.parse_args(["run-integer"])
+
+    if args.command == "run-code":
+        problem = demo_code_problem()
+        hypothesis = demo_code_hypothesis(variant=args.variant)
+        code_result = verify_code_candidate(problem, hypothesis)
+        summary = code_summary(code_result)
+        if args.out_dir:
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            (args.out_dir / "summary.json").write_text(stable_json(summary) + "\n", encoding="utf-8")
+            (args.out_dir / "training.jsonl").write_text(code_result.training_row.to_json() + "\n", encoding="utf-8")
+            (args.out_dir / "graph_delta.json").write_text(stable_json(code_result.graph_delta) + "\n", encoding="utf-8")
+        if args.json:
+            print(json.dumps(summary, indent=2, sort_keys=True))
+        else:
+            print(f"code variant={args.variant} status={code_result.verifier_result.status}")
+            print(f"counterexamples={len(code_result.counterexamples)}")
+            print(f"training_row={code_result.training_row.id}")
+            if args.out_dir:
+                print(f"out_dir={args.out_dir}")
+        return 0 if code_result.verifier_result.status == "pass" else 1
 
     if args.command != "run-integer":  # pragma: no cover - argparse blocks this
         parser.error(f"unknown command: {args.command}")

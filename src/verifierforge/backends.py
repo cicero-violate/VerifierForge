@@ -12,6 +12,11 @@ This module defines that contract and provides two integer-range backends:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
 from typing import Protocol, runtime_checkable
 
 from .contracts import ObligationResult, ProofObligation, VerifierResult
@@ -188,6 +193,125 @@ class Z3IntegerRangeVerifierBackend:
         ]
 
 
+@dataclass(frozen=True)
+class PytestCodeVerifierBackend:
+    """Executable Python-code verifier using pytest.
+
+    This backend writes the candidate module and tests into a temporary project,
+    runs pytest with a timeout, and converts failures into structured verifier
+    output.  It is a bounded execution harness, not a security sandbox.
+    """
+
+    name: str = "pytest_code"
+    timeout_seconds: float = 10.0
+
+    def verify(self, obligations: tuple[ProofObligation, ...]) -> VerifierResult:
+        results: list[ObligationResult] = []
+        for obligation in obligations:
+            if obligation.kind != "pytest" or obligation.spec.get("spec_kind") != "pytest_code":
+                raise ValueError("PytestCodeVerifierBackend only accepts pytest_code obligations")
+            failures = self._run_pytest_obligation(obligation)
+            results.append(
+                ObligationResult(
+                    obligation_id=obligation.id,
+                    kind=obligation.kind,
+                    status="fail" if failures else "pass",
+                    checked_values=1,
+                    failures=tuple(failures),
+                )
+            )
+
+        status = "fail" if any(result.status == "fail" for result in results) else "pass"
+        return VerifierResult(
+            verifier=self.name,
+            status=status,
+            obligation_results=tuple(results),
+            metadata={"backend": self.name, "obligation_count": len(results)},
+        )
+
+    def _run_pytest_obligation(self, obligation: ProofObligation) -> list[dict[str, object]]:
+        module_name = str(obligation.spec["module_name"])
+        source = str(obligation.spec["source"])
+        test_source = str(obligation.spec["test_source"])
+        with tempfile.TemporaryDirectory(prefix="verifierforge_pytest_") as tmp:
+            root = Path(tmp)
+            module_path = root / f"{module_name}.py"
+            test_path = root / "test_candidate.py"
+            module_path.write_text(source, encoding="utf-8")
+            test_path.write_text(test_source, encoding="utf-8")
+            env = dict(os.environ)
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            env["PYTHONPATH"] = str(root)
+            try:
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        "-q",
+                        "--tb=short",
+                        "--disable-warnings",
+                        str(test_path.name),
+                    ],
+                    cwd=root,
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    timeout=self.timeout_seconds,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                return [self._failure(obligation, kind="timeout", message=f"pytest timed out after {self.timeout_seconds}s", stdout=exc.stdout, stderr=exc.stderr, returncode=None)]
+
+        if completed.returncode == 0:
+            return []
+        kind = "runtime_error" if completed.returncode not in {0, 1} else "test_failure"
+        message = self._compact_message(completed.stdout, completed.stderr, completed.returncode)
+        return [
+            self._failure(
+                obligation,
+                kind=kind,
+                message=message,
+                stdout=completed.stdout,
+                stderr=completed.stderr,
+                returncode=completed.returncode,
+            )
+        ]
+
+    def _failure(
+        self,
+        obligation: ProofObligation,
+        *,
+        kind: str,
+        message: str,
+        stdout: object,
+        stderr: object,
+        returncode: object,
+    ) -> dict[str, object]:
+        return {
+            "kind": kind,
+            "variable": "pytest",
+            "value": obligation.spec.get("module_name"),
+            "expected": "all_tests_pass",
+            "observed": kind,
+            "hypothesis_id": obligation.hypothesis.id,
+            "hypothesis_expression": obligation.hypothesis.expression(),
+            "backend": self.name,
+            "returncode": returncode,
+            "stdout": stdout or "",
+            "stderr": stderr or "",
+            "message": message,
+        }
+
+    @staticmethod
+    def _compact_message(stdout: str, stderr: str, returncode: int) -> str:
+        combined = "\n".join(part for part in (stdout.strip(), stderr.strip()) if part)
+        if not combined:
+            return f"pytest failed with return code {returncode}"
+        lines = [line for line in combined.splitlines() if line.strip()]
+        return "\n".join(lines[-20:])
+
+
 def resolve_backend(backend: VerifierBackend | str | None = None) -> VerifierBackend:
     """Resolve backend names to backend instances."""
 
@@ -199,5 +323,7 @@ def resolve_backend(backend: VerifierBackend | str | None = None) -> VerifierBac
             return FiniteIntegerVerifierBackend()
         if normalized in {"z3", "z3_integer", "z3_integer_range"}:
             return Z3IntegerRangeVerifierBackend()
+        if normalized in {"pytest", "pytest_code", "code"}:
+            return PytestCodeVerifierBackend()
         raise ValueError(f"unknown verifier backend: {backend}")
     return backend
