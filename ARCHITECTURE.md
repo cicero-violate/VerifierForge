@@ -120,6 +120,32 @@ R : (H_t, O_t, V_t, C_t) -> H_{t+1}
 | `tests/test_closure_loop.py` | `test_one_verified_closure_*()` | Prove the full loop works for bounded fixtures. |
 | `examples/z3_integer_loop.py` | `main()` | Demonstrate the integer closure path. |
 
+## Symbolic Z3 mode
+
+For contiguous integer specs, `decompose()` marks obligations with:
+
+```text
+spec_kind = integer_interval
+valid_lower = min(valid_values)
+valid_upper = max(valid_values)
+```
+
+The Z3 backend then asks for counterexamples directly:
+
+```text
+coverage query:  S(x) ∧ ¬H(x)
+soundness query: H(x) ∧ ¬S(x)
+```
+
+Where:
+
+```text
+S(x) = valid_lower <= x <= valid_upper
+H(x) = hypothesis.lower <= x <= hypothesis.upper
+```
+
+This catches failures outside the finite test universe. Non-contiguous specs use finite-set SMT mode bounded by the declared universe.
+
 ## Current domain
 
 The first domain is finite integer-range verification.

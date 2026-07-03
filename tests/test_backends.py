@@ -96,3 +96,41 @@ def test_z3_backend_is_optional() -> None:
         result = Z3IntegerRangeVerifierBackend().verify(obligations)
         assert result.status == "fail"
         assert result.verifier == "z3_integer_range"
+
+
+def test_z3_symbolic_interval_detects_out_of_universe_false_positive() -> None:
+    pytest.importorskip("z3")
+    problem = DomainProblem(
+        name="symbolic_ten_range",
+        variable="x",
+        valid_values=tuple(range(0, 11)),
+        universe_min=0,
+        universe_max=10,
+    )
+    hypothesis = propose_hypothesis(problem, lower=0, upper=11, name="too_wide_symbolic")
+
+    result = closure_step(problem, hypothesis, backend=Z3IntegerRangeVerifierBackend())
+
+    assert result.verifier_before.status == "fail"
+    assert result.verifier_before.metadata["verification_modes"] == ("symbolic_interval",)
+    assert any(item.kind == "false_positive" for item in result.counterexamples)
+    assert result.repair_result.repaired.upper == 10
+    assert result.receipt.status_after == "pass"
+    assert result.receipt.promoted is True
+
+
+def test_finite_backend_only_checks_declared_universe_boundary() -> None:
+    problem = DomainProblem(
+        name="finite_ten_range",
+        variable="x",
+        valid_values=tuple(range(0, 11)),
+        universe_min=0,
+        universe_max=10,
+    )
+    hypothesis = propose_hypothesis(problem, lower=0, upper=11, name="too_wide_outside_universe")
+    obligations = decompose(problem, hypothesis)
+
+    result = FiniteIntegerVerifierBackend().verify(obligations)
+
+    assert result.status == "pass"
+    assert result.metadata["backend"] == "finite_integer_range"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -38,6 +39,20 @@ def run_integer_demo(
     return closure_step(problem, hypothesis, ReasoningGraph(), backend=resolve_backend(backend))
 
 
+def load_dotenv(path: str | Path = ".env") -> None:
+    """Load simple KEY=VALUE pairs into the process environment if absent."""
+
+    env_path = Path(path)
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="verifierforge", description="Run verifier-owned closure demos.")
     subcommands = parser.add_subparsers(dest="command")
@@ -49,13 +64,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--valid-max", type=int, default=10, help="Maximum valid value.")
     run.add_argument("--universe-min", type=int, default=-2, help="Minimum finite universe value.")
     run.add_argument("--universe-max", type=int, default=12, help="Maximum finite universe value.")
-    run.add_argument("--backend", choices=("finite", "z3"), default="finite", help="Verifier backend to use.")
-    run.add_argument("--out-dir", type=Path, default=None, help="Optional directory for receipt/training/graph/gate artifacts.")
+    run.add_argument("--backend", choices=("finite", "z3"), default=os.getenv("VERIFIERFORGE_BACKEND", "finite"), help="Verifier backend to use.")
+    env_out_dir = os.getenv("VERIFIERFORGE_OUT_DIR")
+    run.add_argument("--out-dir", type=Path, default=Path(env_out_dir) if env_out_dir else None, help="Optional directory for receipt/training/graph/gate artifacts.")
     run.add_argument("--json", action="store_true", help="Print full JSON summary instead of compact text.")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    load_dotenv()
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command is None:

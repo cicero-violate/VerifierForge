@@ -76,6 +76,10 @@ class DomainProblem:
         return frozenset(self.valid_values)
 
     @property
+    def is_contiguous_interval(self) -> bool:
+        return self.valid_values == tuple(range(self.true_lower, self.true_upper + 1))
+
+    @property
     def true_lower(self) -> int:
         return min(self.valid_values)
 
@@ -123,6 +127,7 @@ class ProofObligation:
     description: str
     hypothesis: IntegerRangeHypothesis
     values: tuple[int, ...]
+    spec: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

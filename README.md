@@ -81,6 +81,18 @@ PYTHONPATH=src python examples/z3_integer_loop.py
 ```
 
 
+## Local environment
+
+A local `.env` can set default CLI behavior:
+
+```text
+PYTHONPATH=src
+VERIFIERFORGE_BACKEND=z3
+VERIFIERFORGE_OUT_DIR=runs/integer-demo
+```
+
+The CLI loads `.env` automatically when present. Generated `runs/` outputs are ignored by Git.
+
 ## Verifier backends
 
 VerifierForge now depends on a backend contract, not one solver.
@@ -95,6 +107,15 @@ Available backends:
 | --- | --- | --- |
 | `finite` | none | Deterministic finite integer verifier. |
 | `z3` | optional `z3-solver` | Symbolic SMT counterexample backend for integer ranges. |
+
+Z3 symbolic interval mode checks:
+
+```text
+coverage:  S(x) ∧ ¬H(x)
+soundness: H(x) ∧ ¬S(x)
+```
+
+For contiguous integer specs, this is unbounded symbolic checking rather than finite universe enumeration.
 
 Install optional Z3 support when needed:
 

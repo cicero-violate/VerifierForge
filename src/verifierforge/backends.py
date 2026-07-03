@@ -50,6 +50,7 @@ class FiniteIntegerVerifierBackend:
                             "hypothesis_id": obligation.hypothesis.id,
                             "hypothesis_expression": obligation.hypothesis.expression(),
                             "backend": self.name,
+                            "verification_mode": "finite_enumeration",
                         }
                     )
             results.append(
@@ -73,11 +74,11 @@ class FiniteIntegerVerifierBackend:
 
 @dataclass(frozen=True)
 class Z3IntegerRangeVerifierBackend:
-    """Optional Z3 verifier for integer-range obligations.
+    """Optional symbolic verifier for integer-range obligations.
 
-    It currently targets the same contiguous finite integer-range contract as
-    the first VerifierForge domain.  This preserves identical counterexample
-    schemas while upgrading the search primitive from value enumeration to SMT.
+    Contiguous specs are checked as interval implications over unbounded
+    integers.  Non-contiguous specs fall back to SMT over the finite universe.
+    Both paths emit the same typed counterexample schema.
     """
 
     name: str = "z3_integer_range"
@@ -89,28 +90,19 @@ class Z3IntegerRangeVerifierBackend:
             raise RuntimeError("Z3 backend requires optional dependency: z3-solver") from exc
 
         results: list[ObligationResult] = []
+        modes: list[str] = []
         for obligation in obligations:
             x = z3.Int(obligation.hypothesis.variable)
             hypothesis_formula = z3.And(x >= obligation.hypothesis.lower, x <= obligation.hypothesis.upper)
+            spec_formula, domain_formula, mode = self._spec_and_domain(z3, x, obligation)
+            modes.append(mode)
 
             if obligation.kind == "coverage":
-                if not obligation.values:
-                    failures: list[dict[str, object]] = []
-                    checked_values = 0
-                else:
-                    spec_formula = z3.Or([x == value for value in obligation.values])
-                    query = z3.And(spec_formula, z3.Not(hypothesis_formula))
-                    failures = self._model_failure(z3, x, obligation, query, expected=True)
-                    checked_values = len(obligation.values)
+                query = z3.And(domain_formula, spec_formula, z3.Not(hypothesis_formula))
+                failures = self._model_failure(z3, x, obligation, query, expected=True, mode=mode)
             elif obligation.kind == "soundness":
-                if not obligation.values:
-                    failures = []
-                    checked_values = 0
-                else:
-                    invalid_formula = z3.Or([x == value for value in obligation.values])
-                    query = z3.And(invalid_formula, hypothesis_formula)
-                    failures = self._model_failure(z3, x, obligation, query, expected=False)
-                    checked_values = len(obligation.values)
+                query = z3.And(domain_formula, hypothesis_formula, z3.Not(spec_formula))
+                failures = self._model_failure(z3, x, obligation, query, expected=False, mode=mode)
             else:  # pragma: no cover - Literal guard
                 raise ValueError(f"unsupported obligation kind: {obligation.kind}")
 
@@ -119,7 +111,7 @@ class Z3IntegerRangeVerifierBackend:
                     obligation_id=obligation.id,
                     kind=obligation.kind,
                     status="fail" if failures else "pass",
-                    checked_values=checked_values,
+                    checked_values=len(obligation.values),
                     failures=tuple(failures),
                 )
             )
@@ -129,29 +121,51 @@ class Z3IntegerRangeVerifierBackend:
             verifier=self.name,
             status=status,
             obligation_results=tuple(results),
-            metadata={"backend": self.name, "obligation_count": len(results)},
+            metadata={
+                "backend": self.name,
+                "obligation_count": len(results),
+                "verification_modes": tuple(sorted(set(modes))),
+            },
         )
 
-    def _model_failure(self, z3_module, x, obligation: ProofObligation, query, *, expected: bool) -> list[dict[str, object]]:
+    def _spec_and_domain(self, z3_module, x, obligation: ProofObligation):
+        spec_kind = str(obligation.spec.get("spec_kind", "finite_set"))
+        if spec_kind == "integer_interval":
+            valid_lower = int(obligation.spec["valid_lower"])
+            valid_upper = int(obligation.spec["valid_upper"])
+            return (
+                z3_module.And(x >= valid_lower, x <= valid_upper),
+                z3_module.BoolVal(True),
+                "symbolic_interval",
+            )
+
+        universe_min = int(obligation.spec.get("universe_min", min(obligation.values) if obligation.values else 0))
+        universe_max = int(obligation.spec.get("universe_max", max(obligation.values) if obligation.values else 0))
+        valid_values = tuple(int(value) for value in obligation.spec.get("valid_values", ()))
+        if valid_values:
+            spec_formula = z3_module.Or([x == value for value in valid_values])
+        else:
+            spec_formula = z3_module.BoolVal(False)
+        domain_formula = z3_module.And(x >= universe_min, x <= universe_max)
+        return spec_formula, domain_formula, "finite_set_smt"
+
+    def _model_failure(
+        self,
+        z3_module,
+        x,
+        obligation: ProofObligation,
+        query,
+        *,
+        expected: bool,
+        mode: str,
+    ) -> list[dict[str, object]]:
         solver = z3_module.Solver()
         solver.add(query)
         result = solver.check()
         if result == z3_module.unsat:
             return []
         if result == z3_module.unknown:
-            return [
-                {
-                    "variable": obligation.hypothesis.variable,
-                    "value": None,
-                    "expected": expected,
-                    "observed": None,
-                    "hypothesis_id": obligation.hypothesis.id,
-                    "hypothesis_expression": obligation.hypothesis.expression(),
-                    "backend": self.name,
-                    "solver_status": "unknown",
-                    "reason": str(solver.reason_unknown()),
-                }
-            ]
+            raise RuntimeError(f"Z3 returned unknown: {solver.reason_unknown()}")
 
         model = solver.model()
         value = model[x]
@@ -168,6 +182,7 @@ class Z3IntegerRangeVerifierBackend:
                 "hypothesis_id": obligation.hypothesis.id,
                 "hypothesis_expression": obligation.hypothesis.expression(),
                 "backend": self.name,
+                "verification_mode": mode,
                 "solver_status": "sat",
             }
         ]
